@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101827">
+<title>FILE TRACE | تحلیلگر ردپای فایل</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#121d2e;--panel2:#172438;--line:#26364d;--txt:#edf3fb;--muted:#9aabc1;--cyan:#59d5e8;--green:#57d6a0;--amber:#f2c36b;--red:#ff8585}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -20%,#1d3852 0,transparent 55%),var(--bg);color:var(--txt);font-family:Tahoma,"Segoe UI",sans-serif;line-height:1.75}
+.wrap{max-width:980px;margin:auto;padding:24px 16px 60px}.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:25px}.brand{display:flex;align-items:center;gap:12px}.logo{width:45px;height:45px;border:1px solid #386079;border-radius:14px;display:grid;place-items:center;color:var(--cyan);font-size:23px;background:#10283a}.brand h1{font-size:19px;letter-spacing:1.5px;margin:0}.brand p{margin:0;color:var(--muted);font-size:12px}.pill{border:1px solid #285b53;color:var(--green);border-radius:30px;padding:5px 11px;font-size:11px;white-space:nowrap}
+.hero{text-align:center;margin:25px 0 22px}.hero h2{font-size:clamp(22px,5vw,32px);margin:0 0 8px}.hero p{color:var(--muted);margin:0;font-size:14px}
+.panel{background:linear-gradient(145deg,#142238,#101a2a);border:1px solid var(--line);border-radius:19px;padding:20px;box-shadow:0 16px 45px #0003}
+.drop{border:1.5px dashed #47627e;border-radius:15px;padding:30px 15px;text-align:center;background:#0d1929;transition:.2s}.drop.drag{border-color:var(--cyan);background:#10283a}.upload-icon{font-size:34px;color:var(--cyan)}.drop strong{display:block;font-size:16px;margin:5px 0}.drop small{color:var(--muted)}input[type=file]{display:none}
+.actions{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:16px}.btn{border:0;border-radius:11px;padding:11px 18px;font:inherit;font-weight:bold;cursor:pointer}.primary{background:var(--cyan);color:#08202a}.secondary{background:#24364d;color:var(--txt);border:1px solid #3b506b}.btn:disabled{opacity:.45;cursor:not-allowed}
+.fileline{display:none;margin-top:14px;background:#0d1929;border:1px solid var(--line);padding:11px 13px;border-radius:11px;align-items:center;justify-content:space-between;gap:12px}.fileline.show{display:flex}.filename{overflow-wrap:anywhere;font-size:13px}.filesize{font-size:11px;color:var(--muted);white-space:nowrap}
+.status{margin-top:13px;color:var(--muted);font-size:12px;text-align:center;min-height:22px}
+.results{display:none;margin-top:20px}.results.show{display:block}.resulthead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:13px}.resulthead h3{margin:0;font-size:18px}.tag{font-size:11px;border-radius:30px;padding:3px 9px;background:#183c37;color:var(--green)}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}.item{background:#0d1929;border:1px solid var(--line);border-radius:12px;padding:12px;min-width:0}.item .k{font-size:11px;color:var(--muted);margin-bottom:4px}.item .v{font-size:13px;overflow-wrap:anywhere;white-space:pre-wrap}.section{margin-top:17px}.section h4{font-size:14px;margin:0 0 9px;color:var(--cyan)}.notice{margin-top:15px;padding:12px;border-radius:11px;background:#302819;border:1px solid #66502b;color:#f4d89e;font-size:12px}
+.footer{margin-top:20px;text-align:center;color:var(--muted);font-size:11px}.hidden{display:none!important}
+@media(max-width:600px){.wrap{padding:16px 12px 40px}.panel{padding:14px}.grid{grid-template-columns:1fr}.top{align-items:flex-start}.pill{font-size:10px}.resulthead{align-items:flex-start;flex-direction:column}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top">
+ <div class="brand"><div class="logo">⌁</div><div><h1>FILE TRACE</h1><p>FILE METADATA & TECHNICAL INSPECTION</p></div></div>
+ <span class="pill">● پردازش محلی در مرورگر</span>
+</header>
+<section class="hero"><h2>تحلیلگر ردپای فنی فایل</h2><p>استخراج اطلاعات موجود، بررسی مشخصات فنی و تولید گزارش قابل ذخیره</p></section>
+<main class="panel">
+ <div class="drop" id="drop">
+  <div class="upload-icon">⇧</div>
+  <strong>فایل را اینجا انتخاب یا رها کنید</strong>
+  <small>تصویر، ویدئو، صوت، PDF، اسناد و سایر فایل‌ها</small>
+  <div class="actions"><button class="btn primary" id="choose">انتخاب فایل</button><input id="file" type="file"></div>
+ </div>
+ <div class="fileline" id="fileline"><span class="filename" id="filename"></span><span class="filesize" id="filesize"></span></div>
+ <div class="actions"><button class="btn primary" id="analyze" disabled>تحلیل فایل</button><button class="btn secondary" id="clear" disabled>پاک‌کردن</button></div>
+ <div class="status" id="status" aria-live="polite">فایلی انتخاب نشده است.</div>
+ <section class="results" id="results">
+  <div class="resulthead"><h3>گزارش تحلیل</h3><span class="tag">گزارش فنی</span></div>
+  <div class="grid" id="summary"></div>
+  <div class="section"><h4>اطلاعات و متادیتای استخراج‌شده</h4><div class="grid" id="details"></div></div>
+  <div class="section" id="extraSection"><h4>نتایج اختصاصی فرمت</h4><div class="grid" id="extra"></div></div>
+  <div class="notice" id="notice"></div>
+  <div class="actions"><button class="btn primary" id="json">دریافت گزارش JSON</button><button class="btn secondary" id="txt">دریافت گزارش متنی</button></div>
+ </section>
+</main>
+<div class="footer">FILE TRACE · فایل برای تحلیل به سرور ارسال نمی‌شود. اطلاعات حذف‌شده از فایل قابل بازیابی قطعی نیست.</div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/exifreader@4.23.5/dist/exif-reader.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+let selected=null, report=null;
+const fmtBytes=n=>{if(!Number.isFinite(n))return "نامشخص";const u=["B","KB","MB","GB"];let i=0;while(n>=1024&&i<u.length-1){n/=1024;i++}return n.toFixed(i?2:0)+" "+u[i]};
+const esc=s=>String(s??"—").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function add(target,k,v){if(v===undefined||v===null||v==="")return;const d=document.createElement("div");d.className="item";d.innerHTML=`<div class="k">${esc(k)}</div><div class="v">${esc(typeof v==="object"?JSON.stringify(v):v)}</div>`;$(target).appendChild(d)}
+function setStatus(s){$("status").textContent=s}
+$("choose").onclick=()=>$("file").click();
+$("file").onchange=e=>pick(e.target.files[0]);
+function pick(f){if(!f)return;selected=f;$("filename").textContent=f.name;$("filesize").textContent=fmtBytes(f.size);$("fileline").classList.add("show");$("analyze").disabled=false;$("clear").disabled=false;$("results").classList.remove("show");setStatus("فایل آماده تحلیل است.");}
+$("clear").onclick=()=>{selected=null;$("file").value="";$("fileline").classList.remove("show");$("analyze").disabled=true;$("clear").disabled=true;$("results").classList.remove("show");setStatus("فایلی انتخاب نشده است.");report=null};
+["dragenter","dragover"].forEach(n=>$("drop").addEventListener(n,e=>{e.preventDefault();$("drop").classList.add("drag")}));
+["dragleave","drop"].forEach(n=>$("drop").addEventListener(n,e=>{e.preventDefault();$("drop").classList.remove("drag")}));
+$("drop").addEventListener("drop",e=>pick(e.dataTransfer.files[0]));
+async function hashFile(f){const b=await f.arrayBuffer();const h=await crypto.subtle.digest("SHA-256",b);return [...new Uint8Array(h)].map(x=>x.toString(16).padStart(2,"0")).join("")}
+function signature(b){const a=new Uint8Array(b.slice(0,16));const hex=[...a].map(x=>x.toString(16).padStart(2,"0")).join(" ");if(a[0]===0xFF&&a[1]===0xD8)return "JPEG";if(a[0]===0x89&&a[1]===0x50&&a[2]===0x4E&&a[3]===0x47)return "PNG";if(String.fromCharCode(...a.slice(0,4))==="GIF8")return "GIF";if(String.fromCharCode(...a.slice(0,4))==="%PDF")return "PDF";if(String.fromCharCode(...a.slice(4,8))==="ftyp")return "MP4/QuickTime family";if(String.fromCharCode(...a.slice(0,4))==="RIFF")return "RIFF (WAV/AVI/WebP family)";return "ناشناخته / عمومی ("+hex+")"}
+function flatten(obj,prefix="",out={}){for(const [k,v] of Object.entries(obj||{})){const key=prefix?prefix+"."+k:k;if(v&&typeof v==="object"&&!ArrayBuffer.isView(v)&&!("description"in v)&&!("value"in v))flatten(v,key,out);else{let val=v;if(v&&typeof v==="object")val=v.description??v.value??JSON.stringify(v);out[key]=String(val)}}return out}
+async function inspectImage(f,extra){const url=URL.createObjectURL(f);try{const img=new Image();await new Promise((res,rej)=>{img.onload=res;img.onerror=rej;img.src=url});add(extra,"ابعاد تصویر",img.naturalWidth+" × "+img.naturalHeight+" پیکسل");add(extra,"نسبت ابعاد",(img.naturalWidth/img.naturalHeight).toFixed(4));}catch(e){add(extra,"ابعاد تصویر","قابل خواندن نبود")}finally{URL.revokeObjectURL(url)}
+ if(window.ExifReader){try{const tags=await ExifReader.load(f,{expanded:true});const flat=flatten(tags);let count=0;for(const [k,v] of Object.entries(flat)){if(count++>=70)break;add(extra,"EXIF · "+k,v)}if(!count)add(extra,"EXIF","متادیتای EXIF قابل استخراج پیدا نشد.")}catch(e){add(extra,"EXIF","خواندن متادیتا ناموفق بود.")}}
+}
+async function inspectPdf(f,extra){try{const buf=await f.arrayBuffer();const text=new TextDecoder("latin1").decode(buf.slice(0,Math.min(buf.byteLength,2*1024*1024)));const keys=["Title","Author","Subject","Creator","Producer","CreationDate","ModDate"];for(const k of keys){const re=new RegExp("/"+k+"\\\\s*\\\\(([^)]*)\\\\)");const m=text.match(re);if(m)add(extra,"PDF · "+k,m[1])}const pages=(text.match(/\\/Type\\s*\\/Page\\b/g)||[]).length;if(pages)add(extra,"تعداد صفحات تقریبی",pages);if(!extra.children.length)add(extra,"PDF","ساختار پایه بررسی شد؛ برای استخراج کامل‌تر ممکن است نیاز به پردازشگر PDF پیشرفته باشد.")}catch(e){add(extra,"PDF","استخراج اطلاعات PDF ناموفق بود.")}}
+async function inspectMedia(f,extra){const type=f.type||"";if(type.startsWith("video/")||type.startsWith("audio/")){const url=URL.createObjectURL(f),el=document.createElement(type.startsWith("video/")?"video":"audio");el.preload="metadata";try{await new Promise((res,rej)=>{el.onloadedmetadata=res;el.onerror=rej;el.src=url});add(extra,"مدت زمان",Number.isFinite(el.duration)?el.duration.toFixed(2)+" ثانیه":"نامشخص");if(type.startsWith("video/"))add(extra,"ابعاد ویدئو",el.videoWidth+" × "+el.videoHeight+" پیکسل");}catch(e){add(extra,"مشخصات رسانه","مرورگر نتوانست اطلاعات رسانه را بخواند.")}finally{URL.revokeObjectURL(url)}}}
+$("analyze").onclick=async()=>{if(!selected)return;$("analyze").disabled=true;$("results").classList.remove("show");setStatus("در حال بررسی فایل در مرورگر…");$("summary").innerHTML="";$("details").innerHTML="";$("extra").innerHTML="";
+ try{const f=selected,buf=await f.slice(0,16).arrayBuffer(),sha=await hashFile(f);report={file:{name:f.name,size:f.size,size_human:fmtBytes(f.size),mime_type:f.type||"نامشخص",last_modified:f.lastModified?new Date(f.lastModified).toISOString():"نامشخص",signature:signature(buf),sha256:sha},metadata:{},format_specific:{},notes:["این گزارش فقط اطلاعات موجود در فایل را ثبت می‌کند.","حذف شدن متادیتا به معنی امکان بازیابی آن نیست.","نتایج ساختاری به‌تنهایی اثبات‌کننده اصالت یا دستکاری فایل نیستند."]};
+ add("summary","نام فایل",f.name);add("summary","نوع MIME",f.type||"نامشخص");add("summary","حجم",fmtBytes(f.size));add("summary","امضای فایل",signature(buf));add("summary","آخرین تغییر ثبت‌شده",report.file.last_modified);add("summary","SHA-256",sha);
+ add("details","نام فایل",f.name);add("details","پسوند",f.name.includes(".")?f.name.split(".").pop().toLowerCase():"بدون پسوند");add("details","نوع MIME",f.type||"مرورگر نوع را مشخص نکرد");add("details","حجم دقیق",f.size+" بایت");add("details","آخرین تغییر ثبت‌شده",report.file.last_modified);add("details","امضای ابتدایی فایل",signature(buf));add("details","SHA-256",sha);
+ const ext=f.name.split(".").pop().toLowerCase();if(f.type.startsWith("image/")||["jpg","jpeg","png","tif","tiff","webp","heic"].includes(ext))await inspectImage(f,$("extra"));
+ else if(ext==="pdf"||f.type==="application/pdf")await inspectPdf(f,$("extra"));
+ await inspectMedia(f,$("extra"));
+ if(!$("extra").children.length)add("extra","نتیجه اختصاصی","برای این فرمت، در نسخه فعلی فقط مشخصات عمومی، امضای فایل و هش استخراج شد.");
+ report.notes.push("برای فایل‌هایی مانند Office، آرشیوها و برخی فرمت‌های تخصصی، متادیتای کامل در این نسخه پیاده‌سازی نشده است.");
+ report.metadata={summary:"استخراج اطلاعات پایه انجام شد."};report.format_specific={visible_results:[...$("extra").querySelectorAll(".item")].map(x=>({field:x.querySelector(".k").textContent,value:x.querySelector(".v").textContent}))};
+ $("notice").textContent="محدودیت تحلیل: این ابزار متادیتای موجود و مشخصات فنی قابل دسترس را استخراج می‌کند. حذف EXIF توسط تلگرام/اینستاگرام را فقط در صورت وجود شواهد قابل مشاهده می‌توان مطرح کرد؛ از روی یک فایل به‌تنهایی نمی‌توان با قطعیت گفت کدام پلتفرم آن را پردازش کرده است. تشخیص اصالت یا دستکاری قطعی در این نسخه انجام نمی‌شود.";
+ $("results").classList.add("show");setStatus("تحلیل پایه تکمیل شد.");$("results").scrollIntoView({behavior:"smooth",block:"start"});
+ }catch(e){console.error(e);setStatus("خطا در تحلیل فایل: "+e.message)}finally{$("analyze").disabled=false}}
+function download(name,content,type){const blob=new Blob([content],{type}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+$("json").onclick=()=>{if(report)download("file-trace-report.json",JSON.stringify(report,null,2),"application/json")};
+$("txt").onclick=()=>{if(report){let s="FILE TRACE - گزارش تحلیل فایل\n\n";for(const [k,v] of Object.entries(report.file))s+=k+": "+v+"\n";s+="\nنتایج اختصاصی:\n";for(const x of report.format_specific.visible_results)s+=x.field+": "+x.value+"\n";s+="\nملاحظات:\n"+report.notes.map(x=>"- "+x).join("\n");download("file-trace-report.txt",s,"text/plain;charset=utf-8")}};
+</script>
+</body></html>
