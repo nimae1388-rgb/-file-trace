@@ -1,0 +1,88 @@
+<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FILE TRACE</title>
+<style>body{margin:0;background:#0b1220;color:#eef;font:15px Tahoma;line-height:1.8}.wrap{max-width:800px;margin:auto;padding:20px}.card{background:#142238;border:1px solid #345;border-radius:16px;padding:18px;margin:15px 0}.drop{border:2px dashed #568;border-radius:14px;padding:25px;text-align:center}.btn{display:inline-block;background:#5bd6e7;color:#09212b;border:0;border-radius:10px;padding:12px 20px;font-weight:bold;margin:8px;cursor:pointer}.file-picker{position:relative;overflow:hidden}.file-picker input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}.muted{color:#abc;font-size:13px;text-align:center}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px}.item{background:#0d1929;padding:10px;border-radius:9px;overflow-wrap:anywhere}.k{color:#abc;font-size:11px}.hide{display:none}.warn{background:#302819;padding:10px;border-radius:9px;color:#f4d89e}</style>
+<div class="wrap"><h1 style="text-align:center;color:#5bd6e7">FILE TRACE</h1><p class="muted">سامانه استخراج متادیتا و بررسی فنی فایل</p><div class="card"><div class="drop"><b>فایل موردنظر را انتخاب کنید</b><br><span class="muted">تصویر، ویدئو، صوت، PDF و اسناد</span><br><label class="btn file-picker">انتخاب فایل از گوشی<input id="file" type="file"></label></div><p id="picked" class="muted"></p><div style="text-align:center"><button class="btn" id="analyze" disabled>تحلیل فایل</button><button class="btn" id="clear" disabled>پاک‌کردن</button></div><p id="status" class="muted">فایلی انتخاب نشده است.</p></div><div id="results" class="card hide"><h3>گزارش تحلیل</h3><div id="summary" class="grid"></div><h3>اطلاعات تکمیلی</h3><div id="extra" class="grid"></div><p class="warn">متادیتای حذف‌شده قابل بازیابی قطعی نیست. این گزارش اثبات‌کننده اصالت یا دستکاری فایل نیست.</p><button class="btn" id="json">دریافت گزارش JSON</button></div><p class="muted">پردازش در مرورگر انجام می‌شود؛ فایل به سرور ارسال نمی‌شود.</p></div>
+<script src="https://cdn.jsdelivr.net/npm/exifreader@4.23.5/dist/exif-reader.js"></script><script>
+const $=x=>document.getElementById(x);let file=null,report=null;function size(n){let u=['بایت','KB','MB','GB'],i=0;while(n>=1024&&i<3){n/=1024;i++}return n.toFixed(i?2:0)+' '+u[i]}function item(k,v){let d=document.createElement('div');d.className='item';let a=document.createElement('div');a.className='k';a.textContent=k;let b=document.createElement('div');b.textContent=String(v);d.append(a,b);$('summary').append(d)}
+$('file').addEventListener('change',e=>{let f=e.target.files&&e.target.files[0];if(!f)return;file=f;$('picked').textContent='فایل انتخاب شد: '+f.name+' ('+size(f.size)+')';$('analyze').disabled=false;$('clear').disabled=false;$('results').classList.add('hide');$('status').textContent='فایل دریافت شد؛ اکنون تحلیل را بزنید.';e.target.value=''});
+$('clear').onclick=()=>{file=null;$('picked').textContent='';$('analyze').disabled=true;$('clear').disabled=true;$('results').classList.add('hide');$('status').textContent='فایلی انتخاب نشده است.'};
+async function hash(f){let b=await crypto.subtle.digest('SHA-256',await f.arrayBuffer());return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+$('analyze').onclick=async()=>{if(!file)return;$('analyze').disabled=true;$('status').textContent='در حال تحلیل…';$('summary').innerHTML='';$('extra').innerHTML='';try{let f=file,h=await hash(f);report={name:f.name,mime:f.type||'نامشخص',size_bytes:f.size,size:size(f.size),last_modified:f.lastModified?new Date(f.lastModified).toISOString():'نامشخص',sha256:h,details:[]};[['نام فایل',f.name],['نوع MIME',f.type||'نامشخص'],['حجم',size(f.size)],['آخرین تغییر ثبت‌شده',report.last_modified],['SHA-256',h]].forEach(x=>item(...x));if(f.type.startsWith('image/')){let u=URL.createObjectURL(f),im=new Image();await new Promise(r=>{im.onload=r;im.onerror=r;im.src=u});item('ابعاد تصویر',im.naturalWidth+' × '+im.naturalHeight);URL.revokeObjectURL(u);if(window.ExifReader){
+try{
+ const tags=await ExifReader.load(f,{expanded:true});
+ const found=[];
+ function walk(node,path=''){
+  if(!node||typeof node!=='object')return;
+  if(Array.isArray(node)){node.forEach((v,i)=>walk(v,path+'['+i+']'));return;}
+  for(const [key,val] of Object.entries(node)){
+   const name=path?path+'.'+key:key;
+   if(val&&typeof val==='object'&&('description'in val||'value'in val||'values'in val)){
+    const raw=val.description??val.value??val.values;
+    if(raw!==undefined&&raw!==null&&String(raw)!=='')
+     found.push({field:name,value:Array.isArray(raw)?raw.join(', '):String(raw)});
+   }else if(val&&typeof val==='object'&&!ArrayBuffer.isView(val)&&!(val instanceof ArrayBuffer)){
+    walk(val,name);
+   }else if((typeof val==='string'||typeof val==='number')&&String(val)!==''){
+    found.push({field:name,value:String(val)});
+   }
+  }
+ }
+ walk(tags);
+ // Read GPS from ExifReader's expanded GPS group explicitly.
+ const gps=tags && (tags.gps || tags.GPS || tags.GPSInfo);
+ const getTag=(obj,names)=>{for(const n of names){if(obj && obj[n]!==undefined)return obj[n];}return null;};
+ const tagText=t=>{if(t==null)return '';if(typeof t==='object')return String(t.description??(Array.isArray(t.value)?t.value.join(', '):t.value??''));return String(t);};
+ const gpsLat=getTag(gps,['GPSLatitude','latitude']);
+ const gpsLon=getTag(gps,['GPSLongitude','longitude']);
+ const gpsLatRef=tagText(getTag(gps,['GPSLatitudeRef','latitudeRef']));
+ const gpsLonRef=tagText(getTag(gps,['GPSLongitudeRef','longitudeRef']));
+ function gpsDecimal(tag,ref){
+  if(!tag)return null;
+  const raw=tag.value??tag;
+  let nums=[];
+  if(Array.isArray(raw)) nums=raw.map(x=>{if(typeof x==='number')return x;if(x&&typeof x==='object'&&'numerator'in x)return Number(x.numerator)/Number(x.denominator||1);return Number(x)});
+  else if(typeof raw==='number') nums=[raw];
+  if(nums.length>=3&&nums.slice(0,3).every(Number.isFinite)) return (nums[0]+nums[1]/60+nums[2]/3600)*(/[SW]/i.test(ref)?-1:1);
+  if(nums.length===1&&Number.isFinite(nums[0])) return nums[0]*(/[SW]/i.test(ref)?-1:1);
+  const desc=tag.description??'';
+  const m=String(desc).match(/(-?\d+(?:\.\d+)?)[^0-9]+(\d+(?:\.\d+)?)[^0-9]+(\d+(?:\.\d+)?)/);
+  if(m)return (Math.abs(+m[1])+ +m[2]/60 + +m[3]/3600)*(/[SW]/i.test(ref)?-1:1);
+  return null;
+ }
+ const lat=gpsDecimal(gpsLat,gpsLatRef),lon=gpsDecimal(gpsLon,gpsLonRef);
+ if(lat!==null&&lon!==null){
+  const gpsEntry={field:'GPSCoordinates',value:lat.toFixed(6)+', '+lon.toFixed(6)};
+  if(!found.some(x=>x.field==='GPSCoordinates'))found.push(gpsEntry);
+  const a=document.createElement('a');a.href='https://www.google.com/maps?q='+encodeURIComponent(lat+','+lon);a.target='_blank';a.rel='noopener noreferrer';a.textContent='نمایش موقعیت روی نقشه';a.style.color='#5bd6e7';a.style.display='block';a.style.padding='8px';$('extra').append(a);
+ }else if(gpsLat||gpsLon){
+  const d=document.createElement('div');d.className='item';d.textContent='تگ GPS در فایل وجود دارد، اما تبدیل مختصات به عدد ممکن نشد. مقادیر خام در گزارش EXIF نمایش داده می‌شوند.';$('extra').append(d);
+ }else{
+  const d=document.createElement('div');d.className='item';d.textContent='اطلاعات موقعیت GPS در متادیتای این فایل پیدا نشد. ممکن است ثبت موقعیت دوربین خاموش بوده یا متادیتا حذف شده باشد.';$('extra').append(d);
+ }
+ const important=/Make|Model|Lens|DateTimeOriginal|DateTime|ISO|ExposureTime|FNumber|FocalLength|Flash|GPSLatitude|GPSLongitude|GPSAltitude/i;
+ found.sort((a,b)=>(important.test(b.field)?1:0)-(important.test(a.field)?1:0));
+ const labels={Make:'سازنده دوربین',Model:'مدل دوربین/گوشی',LensModel:'مدل لنز',DateTimeOriginal:'زمان ثبت عکس',ISO:'حساسیت ISO',ISOSpeedRatings:'حساسیت ISO',ExposureTime:'سرعت شاتر',FNumber:'دیافراگم',FocalLength:'فاصله کانونی',GPSLatitude:'عرض جغرافیایی GPS',GPSLongitude:'طول جغرافیایی GPS',GPSAltitude:'ارتفاع GPS',GPSCoordinates:'مختصات GPS'};
+ for(const entry of found){
+  const key=entry.field.split('.').pop();
+  const d=document.createElement('div');d.className='item';
+  d.textContent=(labels[key]||('EXIF · '+entry.field))+': '+entry.value;
+  $('extra').append(d);
+  report.details.push(entry);
+ }
+ if(!found.length){
+  const d=document.createElement('div');d.className='item';
+  d.textContent='کتابخانه اجرا شد، اما هیچ تگ EXIF قابل‌خواندنی در فایل پیدا نشد.';
+  $('extra').append(d);
+ }
+}catch(e){
+ const d=document.createElement('div');d.className='item';
+ d.textContent='خطای استخراج EXIF: '+(e&&e.message?e.message:String(e));
+ $('extra').append(d);
+ report.details.push({error:e&&e.message?e.message:String(e)});
+}
+}else{
+ const d=document.createElement('div');d.className='item';
+ d.textContent='کتابخانه EXIF بارگذاری نشده است. اتصال اینترنت یا دسترسی به CDN را بررسی کنید.';
+ $('extra').append(d);
+}}if(f.type.startsWith('video/')||f.type.startsWith('audio/')){let u=URL.createObjectURL(f),el=document.createElement(f.type.startsWith('video/')?'video':'audio');el.preload='metadata';await new Promise(r=>{el.onloadedmetadata=r;el.onerror=r;el.src=u});let d=document.createElement('div');d.className='item';d.textContent='مدت زمان: '+(Number.isFinite(el.duration)?el.duration.toFixed(2)+' ثانیه':'نامشخص');$('extra').append(d);URL.revokeObjectURL(u)}$('results').classList.remove('hide');$('status').textContent='تحلیل پایه تکمیل شد.'}catch(e){$('status').textContent='خطا: '+e.message}finally{$('analyze').disabled=false}};
+$('json').onclick=()=>{let u=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'})),a=document.createElement('a');a.href=u;a.download='file-trace-report.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)};
+</script></html>
